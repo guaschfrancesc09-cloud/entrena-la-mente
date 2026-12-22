@@ -1,6 +1,6 @@
 // Service worker: la app funciona sin conexión y se actualiza sola.
 // Al publicar una versión nueva se cambia VERSION y los móviles la descargan al abrir la app.
-const VERSION = '202612221414';
+const VERSION = '202612221424';
 const CACHE = 'entrena-' + VERSION;
 const CORE = ['./', 'index.html', 'data.json', 'wordle.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

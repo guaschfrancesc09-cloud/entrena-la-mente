@@ -695,10 +695,13 @@ function initWords(G){
   const pz = list[idx];
   G.tiles = syl ? [...pz.s] : pz.l.split(''); G.common = syl ? pz.c.map(x=>x[0]) : pz.c; G.answers = {};
   if (syl) { for (const [w,s] of [...pz.c, ...pz.x]) G.answers[s.join('|')] = w; } else { for (const w of [...pz.c, ...pz.x]) G.answers[norm(w)] = w; }
-  G.sel = []; G.found = []; G.hinted = G.hinted || [];
+  G.sel = []; G.found = []; G.hinted = G.hinted || []; G.rmap = pz.r || {}; G.rares = G.rares || 0;
 }
-function wordTime(G, w){ const i = G.common.indexOf(w); return timeBonus(G, i < 0 ? 6 : i < G.common.length/3 ? 2 : i < G.common.length*2/3 ? 3 : 4); }
-const rarity = (G, w) => { const i = G.common.indexOf(w); return i < 0 ? 'muy rara' : i < G.common.length/3 ? '' : i < G.common.length*2/3 ? 'poco común' : 'rara'; };
+// rareza real de la palabra (según su forma base): 1 común, 2 poco común, 3 rara, 4 muy rara
+const tierOf = (G, w) => G.rmap?.[w] || 1;
+const RARE_TXT = ['', '', 'poco común', 'rara', 'muy rara'], RARE_PTS = [1, 1, 1.5, 2.5, 4], RARE_SECS = [2, 2, 3, 5, 7];
+function wordTime(G, w){ return timeBonus(G, RARE_SECS[tierOf(G, w)]); }
+const rarity = (G, w) => RARE_TXT[tierOf(G, w)];
 function wordsBody(G){
   const syl = G.type === 'silabas', n = Number(G.cur);
   return `<div class="slots" id="slots">${Array.from({length:n},()=>`<div class="slot"></div>`).join('')}</div>
@@ -725,7 +728,8 @@ function checkWord(){
   if (w && !g.found.includes(w)) {
     g.found.push(w); P().words++;
     const rare = rarity(g, w);
-    let pts = Math.round((syl ? Number(g.cur)*20 : Number(g.cur)*10) * mult(g)) + (rare ? 10 : 0);
+    const tr = tierOf(g, w); if (tr >= 3) g.rares++;
+    let pts = Math.round((syl ? Number(g.cur)*20 : Number(g.cur)*10) * mult(g) * RARE_PTS[tr]);
     if (g.hinted.includes(w)) pts = Math.max(5, pts - 10);
     const secs = g.clock ? wordTime(g, w) : 0;
     slots?.classList.add('good'); sfx.good(); say(w);
@@ -751,7 +755,8 @@ function initWordle(G){
   G.wlen = s < 2 ? 5 : s < 4 ? 6 : 7; G.tries = (s === 1 || s === 3 || s >= 5) ? 5 : 6;
   if (s === 0) G.tries = 6;
   const used = G.wused = G.wused || [];
-  let w, t = 0; do { w = pick(WD.answers[G.wlen]); } while (used.includes(w) && t++ < 50);
+  const tk = s === 0 ? '1' : s <= 2 ? '2' : '3', src = WD.answers[G.wlen], list = Array.isArray(src) ? src : (src[tk] || src['1']);
+  let w, t = 0; do { w = pick(list); } while (used.includes(w) && t++ < 50);
   used.push(w); G.word = w; G.wn = norm(w); G.rows = []; G.cur = ''; G.keys = {}; G.wdone = false;
 }
 function scoreRow(guess, ans){
@@ -801,7 +806,11 @@ function submitW(){
 }
 
 /* ---------- Desordenadas ---------- */
-function initScr(G){ G.len = String(4 + Math.min(G.stage, 3)); G.pool = shuffle(DATA.scramble[G.len]); G.pi = 0; newScr(); }
+function initScr(G){
+  const s = G.stage; G.len = String(5 + Math.min(s, 2));
+  const tiers = s === 0 ? ['1','2'] : s === 1 ? ['2'] : s === 2 ? ['2','3'] : ['3'];
+  const src = DATA.scramble[G.len]; G.pool = shuffle(Array.isArray(src) ? src : tiers.flatMap(t => src[t] || [])); G.pi = 0; newScr();
+}
 function newScr(){
   const w = G.pool[(G.pi++) % G.pool.length], letters = norm(w).split('');
   let sh; do { sh = shuffle(letters); } while (sh.join('') === letters.join('') && new Set(letters).size > 1);
@@ -1088,7 +1097,7 @@ const ONTIMEOUT = {letras:g=>INIT[g.type](g), silabas:g=>INIT[g.type](g), wordle
 const SUB = {letras:g=>g.cur+' letras', silabas:g=>g.cur+' sílabas', wordle:g=>g.wlen+' letras · '+g.tries+' intentos', desorden:g=>g.len+' letras', parejas:g=>g.cards.length/2+' parejas', secuencia:g=>g.len+' números', semaforo:g=>g.limit+' ms', atrapa:g=>g.cells+' casillas'};
 const LEVELTXT = {
  letras:g=>`Palabras de <b>${g.cur} letras</b>`, silabas:g=>`Palabras de <b>${g.cur} sílabas</b>`,
- wordle:g=>`<b>${g.wlen} letras</b> y ${g.tries} intentos`, desorden:g=>`Palabras de <b>${g.len} letras</b>`,
+ wordle:g=>`<b>${g.wlen} letras</b>, ${g.tries} intentos y palabras menos comunes`, desorden:g=>`Palabras de <b>${g.len} letras</b>${g.stage>=2?', menos comunes':''}`,
  enigmas:g=>`Series y problemas más difíciles`, refranes:g=>`<b>${g.q.opts.length} finales</b> para elegir`,
  intruso:g=>`<b>${g.q.opts.length} palabras</b>, grupos más parecidos`, calculo:g=>`Cuentas más difíciles`,
  categorias:g=>`${g.stage>=3?'<b>Dos reglas a la vez</b>':'Reglas más difíciles'} y ${g.q.opts.length} palabras`,
@@ -1131,7 +1140,7 @@ function finish(why){
   go('result');
 }
 function resultExtra(g){
-  if (g.type === 'letras' || g.type === 'silabas') return {found:g.found, miss:g.common.filter(w => !g.found.includes(w)).slice(0, 10)};
+  if (g.type === 'letras' || g.type === 'silabas') return {found:g.found, rare:g.found.filter(w => tierOf(g, w) >= 3), miss:g.common.filter(w => !g.found.includes(w)).slice(0, 10), txt: g.rares ? `${g.rares} ${g.rares === 1 ? 'palabra rara' : 'palabras raras'}` : ''};
   if (g.type === 'semaforo' && g.times?.length) return {txt:`Media ${Math.round(g.times.reduce((a,b)=>a+b,0)/g.times.length)} ms · mejor ${Math.min(...g.times)} ms`};
   if (g.type === 'secuencia') return {txt:`Máximo: ${g.best||0} números`};
   if (g.type === 'wordle' && g.word && !g.wwon) return {txt:`La última era «${g.word}»`};
@@ -1148,7 +1157,7 @@ function viewResult(){
    ${r.isRec ? `<span class="recb">Antes: ${r.prev}</span>` : r.prev!=null && r.prev - r.score <= 30 ? '<p class="note">¡Muy cerca del récord!</p>' : ''}
    ${ex.txt ? `<p class="note">${esc(ex.txt)}</p>` : ''}
    ${r.medals.length ? `<div class="medals">${r.medals.map(id=>{const m=MEDALS.find(x=>x[0]===id);return m?`<div class="medal">${medalSvg(m[2])}${m[1]}</div>`:''}).join('')}</div>` : ''}
-   ${ex.found ? `<div class="found" style="margin-top:14px">${ex.found.map(w=>`<span class="fw">${esc(w)}</span>`).join('')}${ex.miss.map(w=>`<span class="fw miss">${esc(w)}</span>`).join('')}</div>` : ''}
+   ${ex.found ? `<div class="found" style="margin-top:14px">${ex.found.map(w=>`<span class="fw" ${ex.rare?.includes(w)?'style="background:var(--gc);color:#fff"':''}>${esc(w)}</span>`).join('')}${ex.miss.map(w=>`<span class="fw miss">${esc(w)}</span>`).join('')}</div>` : ''}
    <div class="acts" style="margin-top:22px"><button class="btn" data-act="nav" data-v="home">Inicio</button><button class="btn p" data-act="again" style="min-width:10rem">Otra vez</button></div></div>`;
 }
 
@@ -1394,7 +1403,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) music
 function snap(){ try { window.claude?.hot?.snapshot?.(() => ({view:VIEW, G, RESULT})); } catch(e) {} }
 
 /* ============ app instalable ============ */
-const APPV = '202612221414';
+const APPV = '202612221424';
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let DEFER = null, UPDATE_READY = false;
