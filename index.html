@@ -424,15 +424,15 @@ const glyph = k => `<svg viewBox="0 0 48 48" aria-hidden="true">${GL[k]}</svg>`;
 const GAMES = {
  letras:{name:'Palabras con letras', short:'Forma palabras con las letras.', c:'#ff7a00', per:9, clock:true, base:0, tm:1},
  silabas:{name:'Palabras con sílabas', short:'Une sílabas para formar palabras.', c:'#eab308', per:9, clock:true, base:0, tm:1},
- wordle:{name:'Wordle', short:'Adivina la palabra oculta.', c:'#12a150', per:3, clock:true, base:45, tm:4},
- desorden:{name:'Desordenadas', short:'Ordena las letras.', c:'#ff5a5f', per:5, clock:true, base:8, tm:1},
- categorias:{name:'Categorías', short:'Elige las que cumplan la regla.', c:'#0ea5b7', per:3, clock:true, base:10, tm:1.2},
- refranes:{name:'Refranes', short:'Elige el final correcto.', c:'#8b5cf6', per:5, clock:true, base:6, tm:1},
- intruso:{name:'¿Cuál sobra?', short:'Encuentra la que no encaja.', c:'#06b6d4', per:5, clock:true, base:5, tm:1},
- parejas:{name:'Parejas', short:'Encuentra las cartas iguales.', c:'#e8457f', per:0, clock:true, base:4, tm:1.2},
+ wordle:{name:'Wordle', short:'Adivina la palabra oculta.', c:'#12a150', per:3, clock:true, base:25, tm:4},
+ desorden:{name:'Desordenadas', short:'Ordena las letras.', c:'#ff5a5f', per:5, clock:true, base:4, tm:1},
+ categorias:{name:'Categorías', short:'Elige las que cumplan la regla.', c:'#0ea5b7', per:3, clock:true, base:5, tm:1.2},
+ refranes:{name:'Refranes', short:'Elige el final correcto.', c:'#8b5cf6', per:5, clock:true, base:3, tm:1},
+ intruso:{name:'¿Cuál sobra?', short:'Encuentra la que no encaja.', c:'#06b6d4', per:5, clock:true, base:3, tm:1},
+ parejas:{name:'Parejas', short:'Encuentra las cartas iguales.', c:'#e8457f', per:0, clock:true, base:2, tm:1.2},
  secuencia:{name:'Números', short:'Repite la serie de memoria.', c:'#3355ff', per:2, clock:false},
- calculo:{name:'Cálculo', short:'Resuelve contra el reloj.', c:'#0f9d8a', per:5, clock:true, base:5, tm:1},
- enigmas:{name:'Enigmas', short:'Lógica, series y analogías.', c:'#6d4aff', per:5, clock:true, base:14, tm:1.5},
+ calculo:{name:'Cálculo', short:'Resuelve contra el reloj.', c:'#0f9d8a', per:5, clock:true, base:3, tm:1},
+ enigmas:{name:'Enigmas', short:'Lógica, series y analogías.', c:'#6d4aff', per:5, clock:true, base:7, tm:1.5},
  semaforo:{name:'Semáforo', short:'Toca en verde, lo más rápido.', c:'#e5484d', per:5, clock:false},
  atrapa:{name:'Atrapa la estrella', short:'Tócala antes de que se escape.', c:'#f59e0b', per:8, clock:false}
 };
@@ -615,9 +615,9 @@ function loadWordle(){
 function setClock(G){
   const g = GAMES[G.type];
   if (!g.clock || G.stage < 1) { G.clock = false; return; }
-  G.clock = true; G.tMax = Math.round(Math.max(15, 40 - (G.stage - 1) * 6) * g.tm); G.tLeft = G.tMax;
+  G.clock = true; G.tMax = Math.round(Math.max(8, 22 - (G.stage - 1) * 3) * g.tm); G.tLeft = G.tMax;
 }
-const timeBonus = (G, base) => Math.max(2, Math.round((base || GAMES[G.type].base) * Math.pow(0.88, Math.max(0, G.stage - 1))));
+const timeBonus = (G, base) => Math.max(1, Math.round((base || GAMES[G.type].base) * Math.pow(0.8, Math.max(0, G.stage - 1))));
 const mult = G => 1 + G.stage * 0.5;
 const hearts = G => Array.from({length:LIVES}, (_,i) => `<svg class="heart ${i < LIVES - G.fails ? '' : 'lost'}" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42S5 30 5 17a9.5 9.5 0 0 1 19-3 9.5 9.5 0 0 1 19 3c0 13-19 25-19 25z"/></svg>`).join('');
 function viewGame(){
@@ -676,7 +676,7 @@ let cLast = performance.now();
 setInterval(() => {
   const now = performance.now(), dt = (now - cLast)/1000; cLast = now;
   if (!G || G.done || !G.clock || G.pause || VIEW !== 'game' || document.hidden || blocked()) return;
-  G.tLeft -= dt; updClock();
+  G.tLeft -= dt * (1 + 0.1 * Math.max(0, G.stage - 1)); updClock();
   if (G.tLeft <= 0) timeUp();
 }, 200);
 function afterDraw(){ updHud(); if (G && (G.type === 'letras' || G.type === 'silabas')) updWords(); snap(); }
@@ -697,7 +697,7 @@ function initWords(G){
   if (syl) { for (const [w,s] of [...pz.c, ...pz.x]) G.answers[s.join('|')] = w; } else { for (const w of [...pz.c, ...pz.x]) G.answers[norm(w)] = w; }
   G.sel = []; G.found = []; G.hinted = G.hinted || [];
 }
-function wordTime(G, w){ const i = G.common.indexOf(w); return timeBonus(G, i < 0 ? 12 : i < G.common.length/3 ? 4 : i < G.common.length*2/3 ? 6 : 8); }
+function wordTime(G, w){ const i = G.common.indexOf(w); return timeBonus(G, i < 0 ? 6 : i < G.common.length/3 ? 2 : i < G.common.length*2/3 ? 3 : 4); }
 const rarity = (G, w) => { const i = G.common.indexOf(w); return i < 0 ? 'muy rara' : i < G.common.length/3 ? '' : i < G.common.length*2/3 ? 'poco común' : 'rara'; };
 function wordsBody(G){
   const syl = G.type === 'silabas', n = Number(G.cur);
@@ -1394,7 +1394,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) music
 function snap(){ try { window.claude?.hot?.snapshot?.(() => ({view:VIEW, G, RESULT})); } catch(e) {} }
 
 /* ============ app instalable ============ */
-const APPV = '202612221211';
+const APPV = '202612221414';
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let DEFER = null, UPDATE_READY = false;
